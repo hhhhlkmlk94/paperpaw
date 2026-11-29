@@ -102,7 +102,7 @@ fi
 
 out=target/android
 rm -rf "$out/apk" "$out/assets"
-mkdir -p "$out/apk/lib" "$out/apk/assets/books"
+mkdir -p "$out/apk/lib" "$out/apk/assets/books" "$out/apk/assets/fonts"
 
 echo "Building the native library ($profile)"
 # No paths of this computer in the library, and no symbols: the same
@@ -160,6 +160,7 @@ manifest_code="$(sed -n 's/.*android:versionCode="\([^"]*\)".*/\1/p' "$manifest"
 [[ "$manifest_name" == "$version" && "$manifest_code" == "$version_code" ]] \
     || fail "$manifest says $manifest_name ($manifest_code); Cargo.toml asks for $version ($version_code)"
 cp samples/library/books/*.epub samples/library/books/*.txt "$out/apk/assets/books/"
+cp tools/fonts/NotoSerifSC-subset.ttf "$out/apk/assets/fonts/noto-serif-sc.ttf"
 # Resources: the launcher icon (drawn by tools/android-icon.py).
 rm -f "$out/res.zip" "$out/unsigned.apk"
 "$aapt2" compile --dir shells/android/res -o "$out/res.zip"

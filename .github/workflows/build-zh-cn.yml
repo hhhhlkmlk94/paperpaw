@@ -1,0 +1,71 @@
+name: Build PaperPaw zh-cn (arm64-v8a)
+
+on:
+  push:
+    branches:
+      - zh-cn
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build, verify and sign PaperPaw APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/android-tools
+
+      - name: Add clippy component
+        run: rustup component add --toolchain "$RUST_VERSION" clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Read version
+        id: meta
+        run: |
+          version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests for modified crates
+        run: |
+          cargo test -p paperpaw-sdk --features kernel --lib fonts
+          cargo test -p paperpaw-sdk --features kernel,outline --lib fonts
+          cargo test -p paperpaw-android --lib
+
+      - name: Clippy check for Android shell
+        run: cargo ndk -t arm64-v8a --platform 26 clippy -p paperpaw-android -- -D warnings
+
+      - name: Build and sign arm64-v8a release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          PAPERPAW_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          PAPERPAW_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          PAPERPAW_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          export PAPERPAW_KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$PAPERPAW_KEYSTORE"
+          shells/android/build-apk.sh
+          rm -f "$PAPERPAW_KEYSTORE"
+
+      - name: Verify APK signature and 16 KB alignment
+        run: |
+          mkdir -p dist
+          cp target/android/paperpaw.apk "dist/PaperPaw-zh-cn-v${{ steps.meta.outputs.version }}-arm64-v8a.apk"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner" verify --verbose "dist/PaperPaw-zh-cn-v${{ steps.meta.outputs.version }}-arm64-v8a.apk"
+          unzip -l "dist/PaperPaw-zh-cn-v${{ steps.meta.outputs.version }}-arm64-v8a.apk" | grep -E "lib/arm64-v8a/|assets/fonts/"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="zh-v${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.short_sha }}"
+          APK="dist/PaperPaw-zh-cn-v${{ steps.meta.outputs.version }}-arm64-v8a.apk"
+          gh release create "$TAG" "$APK" \
+            --title "PaperPaw ${{ steps.meta.outputs.version }} 汉化版 ($TAG)" \
+            --notes "PaperPaw v0.5.0-beta.12 简体中文汉化版（仅 arm64-v8a，已使用发行签名密钥签名与 16 KB 页对齐，内置简体中文字体与全部 3023 条核心及插件词条，包含完整的界面插件）。"

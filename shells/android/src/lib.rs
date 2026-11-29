@@ -47,7 +47,10 @@ mod tests {
     fn translations_are_complete() {
         let en = Catalog::parse(include_str!("../i18n/en.ini")).unwrap();
         let de = Catalog::parse(include_str!("../i18n/de.ini")).unwrap();
+        let zh = Catalog::parse(include_str!("../i18n/zh-hans.ini")).unwrap();
         let issues = check::compare(&en, &de);
         assert!(issues.is_empty(), "{issues:?}");
+        let zh_issues = check::compare(&en, &zh);
+        assert!(zh_issues.is_empty(), "{zh_issues:?}");
     }
 }

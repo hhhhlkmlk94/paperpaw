@@ -85,8 +85,22 @@ impl Plugin for AndroidPlugin {
                     .map(|d| Box::new(d) as Box<dyn Document>)
             }),
         ))?;
+        r.add_font_extension(
+            Id::new_static("android.cjk"),
+            "fonts/noto-serif-sc.ttf",
+            Id::new_static("fonts-default.literata"),
+        )?;
+        r.add_font_face(paperpaw_sdk::FontFace::new(
+            Id::new_static("android.noto-serif-sc"),
+            "fonts/noto-serif-sc.ttf",
+            "Noto Serif SC",
+            false,
+            false,
+        ))?;
         r.add_translations(Cow::Borrowed(include_str!("../i18n/en.ini")))?;
         r.add_translations(Cow::Borrowed(include_str!("../i18n/de.ini")))?;
+        r.add_translations(Cow::Borrowed(include_str!("../i18n/zh-hans.ini")))?;
+        r.add_translations(Cow::Borrowed(include_str!("../i18n/zh-hans-all.ini")))?;
         Ok(())
     }
 }

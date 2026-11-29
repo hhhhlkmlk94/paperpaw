@@ -461,13 +461,20 @@ impl Fonts {
             };
             if entry.extends.is_some() {
                 if entry.font.is_none() {
-                    let source = Rc::new(Stored {
-                        storage: storage.clone(),
-                        path: path.clone(),
-                    });
-                    match StoredPack::open(source) {
-                        Ok(pack) => entry.font = Some(Font::Stored(pack)),
-                        Err(_) => failed.push(path.clone()),
+                    if is_pack(path) || !cfg!(feature = "outline") {
+                        let source = Rc::new(Stored {
+                            storage: storage.clone(),
+                            path: path.clone(),
+                        });
+                        match StoredPack::open(source) {
+                            Ok(pack) => entry.font = Some(Font::Stored(pack)),
+                            Err(_) => failed.push(path.clone()),
+                        }
+                    } else {
+                        match read_font(storage.as_ref(), path, None) {
+                            Some(font) => entry.font = Some(font),
+                            None => failed.push(path.clone()),
+                        }
                     }
                 }
                 continue;

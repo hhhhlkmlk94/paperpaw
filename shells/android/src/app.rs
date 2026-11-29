@@ -408,6 +408,7 @@ fn start_kernel(
         .or_else(|| internal.clone())
         .unwrap_or_else(|| PathBuf::from("."));
     install_samples(app, &root);
+    install_cjk_font(app, &root);
     let storage = match DirStorage::new(&root) {
         Ok(storage) => storage,
         Err(e) => {
@@ -509,10 +510,9 @@ fn start_kernel(
             ),
         None => builder.storage(storage),
     };
-    // The system language, unless the user chose another one.
-    if let Some(language) = app.config().language() {
-        builder = builder.setting_default(&settings::LANGUAGE, language.into());
-    }
+    // Default to Simplified Chinese (`zh-Hans`) while allowing the user to
+    // switch language in Settings (`config.ini` overrides `setting_default`).
+    let builder = builder.setting_default(&settings::LANGUAGE, "zh-Hans".into());
     let builder = paperpaw_app::install_with(
         builder,
         paperpaw_app::Fonts::Outline,
@@ -601,6 +601,31 @@ fn install_samples(app: &AndroidApp, root: &Path) {
         {
             log::warn!("{text}: {e}");
         }
+    }
+}
+
+/// Copies the bundled Simplified Chinese fallback font from APK assets once so
+/// UI menus and books render CJK glyphs without requiring extra downloads.
+fn install_cjk_font(app: &AndroidApp, root: &Path) {
+    let dest = root.join("fonts/noto-serif-sc.ttf");
+    if dest.exists() {
+        return;
+    }
+    if let Some(parent) = dest.parent()
+        && let Err(e) = std::fs::create_dir_all(parent)
+    {
+        log::warn!("{}: {e}", parent.display());
+        return;
+    }
+    let Some(mut asset) = app.asset_manager().open(c"fonts/noto-serif-sc.ttf") else {
+        log::warn!("bundled CJK font asset missing");
+        return;
+    };
+    let mut data = Vec::new();
+    if asset.read_to_end(&mut data).is_ok()
+        && let Err(e) = std::fs::write(&dest, data)
+    {
+        log::warn!("{}: {e}", dest.display());
     }
 }
 
